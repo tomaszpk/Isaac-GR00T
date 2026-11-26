@@ -227,7 +227,8 @@ ENV MUJOCO_GL="egl" \
 
 CMD ["/bin/bash"]
 
-RUN pip install runpod
+
+RUN which uv && uv pip install --system runpod || pip install --break-system-packages runpod
 COPY rp_handler.py /workspace/Isaac-GR00T/rp_handler.py
 WORKDIR /workspace/Isaac-GR00T
 CMD ["python", "-u", "rp_handler.py"]
