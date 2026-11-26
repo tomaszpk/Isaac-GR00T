@@ -226,3 +226,8 @@ ENV MUJOCO_GL="egl" \
 # comes from official release URLs — no source build needed.
 
 CMD ["/bin/bash"]
+
+RUN pip install runpod
+COPY rp_handler.py /workspace/Isaac-GR00T/rp_handler.py
+WORKDIR /workspace/Isaac-GR00T
+CMD ["python", "-u", "rp_handler.py"]
