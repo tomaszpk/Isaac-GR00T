@@ -225,10 +225,12 @@ ENV MUJOCO_GL="egl" \
 # bootstrap_wheels.sh before sync (then committed back) if missing. flash-attn
 # comes from official release URLs — no source build needed.
 
-CMD ["/bin/bash"]
 
-
-RUN which uv && uv pip install --system runpod || pip install --break-system-packages runpod
-COPY rp_handler.py /workspace/Isaac-GR00T/rp_handler.py
+COPY . /workspace/Isaac-GR00T
 WORKDIR /workspace/Isaac-GR00T
-CMD ["python", "-u", "rp_handler.py"]
+
+
+RUN uv pip install --python /opt/gr00t-venv/bin/python runpod && \
+    uv pip install --python /opt/gr00t-venv/bin/python --no-deps -e .
+
+CMD ["/opt/gr00t-venv/bin/python", "-u", "rp_handler.py"]
