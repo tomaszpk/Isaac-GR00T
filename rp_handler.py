@@ -37,26 +37,24 @@ def handler(job):
         p = load_policy()
         job_input = job["input"]
 
-        # Jeśli przekazano gotowy zagnieżdżony słownik 'obs', przekonwertuj listy na numpy
         if "obs" in job_input:
             obs = {}
             for modality, subdict in job_input["obs"].items():
                 if modality == "language":
                     obs[modality] = subdict
+                elif modality == "video":
+                    obs[modality] = {k: np.array(v, dtype=np.uint8) for k, v in subdict.items()}
                 else:
-                    obs[modality] = {k: np.array(v) for k, v in subdict.items()}
+                    obs[modality] = {k: np.array(v, dtype=np.float32) for k, v in subdict.items()}
         else:
-            # Budowanie zagnieżdżonego słownika wymaganego przez GR00T N1.7-3B
             obs = {"video": {}, "state": {}, "language": {}}
-            mod_cfg = getattr(p, "modality_config", {})
+            mod_cfg = getattr(p, "modality_configs", getattr(p, "modality_config", {}))
 
             video_arr = np.array(job_input["video"], dtype=np.uint8)
-            # N1.7 oczekuje kształtu (B, T, H, W, C) - jeśli podano 4D (T, H, W, C), dodajemy wymiar batcha B=1
             if video_arr.ndim == 4:
                 video_arr = video_arr[None, ...]
 
             state_arr = np.array(job_input["state"], dtype=np.float32)
-            # N1.7 oczekuje kształtu (B, T, D) - jeśli podano 2D (T, D), dodajemy wymiar batcha B=1
             if state_arr.ndim == 2:
                 state_arr = state_arr[None, ...]
 
@@ -74,7 +72,6 @@ def handler(job):
         result = p.get_action(obs)
         action = result[0] if isinstance(result, tuple) else result
 
-        # Rekurencyjna konwersja wyjścia na czysty JSON
         def to_serializable(obj):
             if hasattr(obj, "tolist"):
                 return obj.tolist()
@@ -82,18 +79,20 @@ def handler(job):
                 return {k: to_serializable(v) for k, v in obj.items()}
             return obj
 
+        mod_cfg = getattr(p, "modality_configs", getattr(p, "modality_config", {}))
         return {
             "action": to_serializable(action),
             "modality_info": {
-                m: list(cfg.modality_keys) for m, cfg in getattr(p, "modality_config", {}).items()
+                m: list(cfg.modality_keys) for m, cfg in mod_cfg.items()
             }
         }
 
     except Exception:
         err = traceback.format_exc()
         mod_info = {}
-        if policy is not None and hasattr(policy, "modality_config"):
-            mod_info = {m: list(cfg.modality_keys) for m, cfg in policy.modality_config.items()}
-        raise RuntimeError(f"Oczekiwane klucze modality_config: {mod_info}\n\n{err}")
+        mod_cfg = getattr(policy, "modality_configs", getattr(policy, "modality_config", {})) if policy is not None else {}
+        if mod_cfg:
+            mod_info = {m: list(cfg.modality_keys) for m, cfg in mod_cfg.items()}
+        raise RuntimeError(f"Oczekiwane klucze modality_configs: {mod_info}\n\n{err}")
 
 runpod.serverless.start({"handler": handler})
